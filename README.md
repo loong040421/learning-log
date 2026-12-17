@@ -1,1 +1,208 @@
-# learing-log
+# 学习日志 · 从零到 GitHub 作品集
+
+> 起点：2026-12-13（Day 0）。每天学什么、做了什么、踩了什么坑，都记在这里。
+> 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
+> [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
+
+## 目录
+
+- [Day 0 · 第一次提交](#day-0--第一次提交)
+- [Day 1 · 网页三件套](#day-1--网页三件套)
+- [Day 2 · 让页面算起来](#day-2--让页面算起来)
+- [Day 3 · 发布上线](#day-3--发布上线)
+- [附录 A · 每天的工作循环](#附录-a--每天的工作循环)
+- [附录 B · 术语表](#附录-b--术语表)
+- [附录 C · 口试题与答案](#附录-c--口试题与答案)
+
+---
+
+## Day 0 · 第一次提交
+
+**日期**：2026-12-13
+
+**学到的概念**
+
+| 概念 | 一句话 |
+|---|---|
+| 工作区 | 你电脑上那个文件夹里的文件 |
+| commit | 给此刻的文件夹拍一张快照，并写一句话说明改了什么 |
+| push | 把快照上传到 GitHub |
+| clone | 把 GitHub 上的仓库复制一份到你电脑上 |
+
+**动手**：装 GitHub Desktop → 登录 → 新建仓库 `workday-radar`（README + MIT）→ clone → 改 README → commit → push。
+
+**坑**：GitHub Desktop 会自动在 Summary 框里填「Update README.md」，**不改它就会进历史**。规则：动词开头，说清做了什么。
+
+**口试**：克隆和推送的方向？→ clone 是 GitHub → 本地；push 是本地 → GitHub。
+忘了 commit 或忘了 push，GitHub 网页上能看到改动吗？→ 都不能，必须 commit + push 两步都做完。
+
+---
+
+## Day 1 · 网页三件套
+
+**日期**：2026-12-14
+
+**学到的概念**
+
+- 一个网页 = 三个文件分工：`index.html`（有什么）、`style.css`（长什么样）、`app.js`（点了之后发生什么）
+- `id="xxx"`：给元素起名字，JS 靠 `document.getElementById('xxx')` 找到它
+- `<input type="date">`：让浏览器弹日历
+- **`<script src="app.js"></script>` 必须放在 `</body>` 前面**：浏览器从上往下读，放在 `<head>` 里执行时下面的元素还没被创建，`getElementById` 返回 `null`，再调用 `addEventListener` 就报错
+- `addEventListener('click', 函数)`：挂一个「点击时执行」的监听
+- `textContent`：改元素里的文字
+
+**动手**：写出 `index.html`、`style.css`、`app.js`，点按钮显示「你选了：开始 到 结束」。
+
+**坑**：三个文件建好了但**没 commit**，远程仓库还是只有 README 和 LICENSE。
+教训：GitHub Desktop 左侧的 Changes 显示几行，就是你还未提交文件的个数——它是空的，说明文件不在这个仓库里。
+
+**口试**：`getElementById('result')` 的 `'result'` 对应 HTML 里的 `id="result"`。
+把 `id="calc"` 改成 `id="go"` 而 JS 不改 → 按钮没反应（`getElementById('calc')` 返回 `null`）。
+
+---
+
+## Day 2 · 让页面算起来
+
+**日期**：2026-12-15
+
+**学到的概念**
+
+- `for (let d = s; d <= e; d.setDate(d.getDate() + 1))`：从开始一天一天走到结束
+- `Date` 对象、`getDay()`（0=周日，6=周六）、`setDate()`（跳到下一天，跨月自动进位）
+- `===` / `!==` 比较相等，`||` 表示「或者」
+- **`return`：立刻结束当前函数**，后面的代码一律不执行
+- 输入校验（两道「安检门」）：空日期、开始晚于结束
+
+**代码骨架**
+
+```js
+calc.addEventListener('click', () => {
+  if (start.value === '' || end.value === '') {
+    result.textContent = '请先把两个日期都选上';
+    return;
+  }
+  const s = new Date(start.value);
+  const e = new Date(end.value);
+  if (s > e) {
+    result.textContent = '开始日期不能晚于结束日期';
+    return;
+  }
+  let days = 0, workdays = 0;
+  for (let d = s; d <= e; d.setDate(d.getDate() + 1)) {
+    days++;
+    const w = d.getDay();
+    if (w !== 0 && w !== 6) workdays++;
+  }
+  result.textContent = '共 ' + days + ' 天，其中工作日 ' + workdays + ' 天';
+});
+```
+
+**踩过的坑**
+
+| 现象 | 原因 | 记住 |
+|---|---|---|
+| 按钮完全没反应 | `d,setDate(...)` —— 点号写成了逗号，`setDate` 变成不存在的全局函数 | 控制台：`ReferenceError: setDate is not defined` |
+| 页面一开始就坏了 | `const w = d,getDay();` —— 又写成逗号，解析阶段就失败 | 控制台：`SyntaxError: Missing initializer in const declaration` |
+| 结果永远是 0 天 | TODO 只写成注释，`days++` 没真的写 | 注释是给人看的，电脑不会执行 |
+| 空输入/日期倒置也显示「共 0 天」 | 没有校验，错误输入得到一个**看起来对的错答案** | 最危险的一类 bug |
+
+**调试方法**：按 F12 → Console，再看报错。`SyntaxError` = 整个文件没加载；`ReferenceError` = 加载了但执行到那一行才爆。
+
+**口试**：删掉 `return` 会怎样？→ 提示文字刚写上去，就被后面算出来的「共 0 天」覆盖掉，安检门白装。
+把 `+ 1` 删掉会怎样？→ `d` 永远不前进，条件永远成立，死循环，页面卡死。
+`s > e` 为什么能比？→ Date 对象比较时会转成毫秒时间戳再比。
+
+---
+
+## Day 3 · 发布上线
+
+**日期**：2026-12-16
+
+**学到的概念**
+
+| 属性 / 概念 | 作用 |
+|---|---|
+| `background` | 背景色 |
+| `padding` | 内边距（内容离边框多远） |
+| `border-radius` | 圆角 |
+| `box-shadow` | 阴影 |
+| `:hover` | 鼠标悬停时的样子 |
+| **GitHub Pages** | 把仓库里的文件当免费静态网站托管 |
+
+**部署步骤**：仓库 → Settings → Pages → Source 选 Deploy from a branch → Branch 选 `main` / `(root)` → Save → 等 1–2 分钟。
+
+**在线地址**：https://loong040421.github.io/workday-radar/
+
+**踩过的坑**
+
+1. **改本地没 push，Pages 上还是旧的**。Pages 读的是 GitHub 上 `main` 分支最后一次 push 的内容，不是你电脑。push 后还要等 1–2 分钟构建，浏览器有缓存，Ctrl+F5 强刷。
+2. **README 变成两份**。改 README 时是追加，不是替换——Ctrl+A 全选删掉再粘新的。
+3. **`screenshot.png.png`**。Windows 默认隐藏扩展名，你输入 `screenshot.png` 被当成名字又补了一个 `.png`。在 VS Code 里改（它显示完整文件名），改完引用也要一字不差。
+4. **commit message 又留了默认**。要全选删掉灰色建议字再自己打。
+
+**口试**：Pages 为什么等一两分钟？它读哪里的文件？→ 读的是远程 `main`，要排队构建。
+`new Date('2026-12-14')` 和 `new Date(2026, 11, 14)` 的区别？→ 前者按 UTC 零点解析，东八区是 08:00；后者按本地时间 00:00。在美国（UTC-5）前者变成 12-13 19:00，`getDay()` 算成周日，工作日就少算一天。
+README 里为什么写 `screenshot.png`？→ 图片引用是相对路径，必须和仓库里的文件名一字不差。
+
+---
+
+## 附录 A · 每天的工作循环
+
+1. **改**：VS Code 改文件，Ctrl+S 保存
+2. **看**：浏览器刷新（Ctrl+F5）；不对就 F12 → Console 看报错
+3. **提交**：GitHub Desktop → 看 Changes 确认改了什么 → Summary 删掉灰字、自己写一句 → Commit to main
+4. **推送**：点 Push origin
+5. **验证**：刷新仓库网页；Pages 要等 1–2 分钟
+
+> 记住：**本地改 ≠ 线上变**。commit 是本地存档，push 才是上传。
+
+## 附录 B · 术语表
+
+| 词 | 人话 |
+|---|---|
+| 工作区 | 你电脑上那个文件夹 |
+| commit | 一次本地存档 + 一句话说明 |
+| push | 上传到 GitHub |
+| clone | 把 GitHub 的仓库复制到本地 |
+| branch（分支） | 一条独立的开发线，默认叫 `main` |
+| remote（远程） | 本地仓库关联的 GitHub 仓库，名字叫 `origin` |
+| GitHub Pages | 把仓库当网站的免费托管 |
+| 控制台 / Console | F12 打开，JS 报错都显示在这 |
+| `SyntaxError` | 语法错，整个文件不执行 |
+| `ReferenceError` | 用了一个不存在的名字，执行到那行才报 |
+
+## 附录 C · 口试题与答案
+
+### Day 0
+
+1. **克隆和推送把东西搬向哪个方向？**
+   克隆：GitHub → 本地；推送：本地 → GitHub。
+2. **改了文件但忘了 commit，GitHub 网页能看到吗？为什么？**
+   看不到。改动只在本机工作区；commit 是本地存档，push 才上传。
+
+### Day 1
+
+1. **`getElementById('result')` 里的 `'result'` 对应 HTML 里的什么？**
+   `<p id="result">` 那个元素的 `id`。拿到的是**元素本身**，不是文字。
+2. **为什么 `<script src="app.js">` 放在 `</body>` 前，而不是 `<head>`？**
+   浏览器从上往下解析，放进 `<head>` 时下面的元素还没创建，`getElementById` 返回 `null`，`addEventListener` 报错。
+3. **把 `id="calc"` 改成 `id="go"`，JS 不改，会怎样？**
+   按钮完全没反应，控制台报错。
+
+### Day 2
+
+1. **删掉 `return` 会怎样？**
+   提示写上去之后代码继续往下跑，最后把结果覆盖成「共 0 天」，提示白写了。
+2. **删掉 `+ 1` 会怎样？**
+   `d` 不动，`d <= e` 永远成立 → 死循环，页面卡死。
+3. **`s > e` 为什么能直接比较两个 Date？**
+   JS 比较 Date 时会转成毫秒时间戳（`getTime()`）再比，等价于 `s.getTime() > e.getTime()`。
+
+### Day 3
+
+1. **Pages 为什么等一两分钟？它读哪儿？**
+   Pages 读 GitHub 上 `main` 分支最后一次 push 的内容，构建完才替换线上；浏览器还可能缓存，要强刷。
+2. **`new Date('2026-12-14')` 和 `new Date(2026, 11, 14)` 的区别？**
+   前者是 ISO 日期格式，按 UTC 午夜解析（东八区 = 08:00）；后者按本地时区 00:00。负时区会把日期算到前一天。
+3. **为什么 README 里写 `screenshot.png` 而不是中文原名？**
+   图片引用是相对路径，文件名必须和仓库里的一字不差；且中文/空格文件名在 URL 里会被编码，容易出问题。

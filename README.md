@@ -4,7 +4,7 @@
 > 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
 > [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
 > 📄 **Word 版**：`学习日志.docx`（和这份文件同步更新，方便打印和离线看）
-> 当前进度：**Day 0–3 已完成**，下一个：Day 4 · dupefinder
+> 当前进度：**Day 0–4 已完成**，下一个：Day 5 · dupefinder 找重复内容
 
 ## 目录
 
@@ -12,6 +12,7 @@
 - [Day 1 · 网页三件套](#day-1--网页三件套)
 - [Day 2 · 让页面算起来](#day-2--让页面算起来)
 - [Day 3 · 发布上线](#day-3--发布上线)
+- [Day 4 · 第二个项目：命令行工具 dupefinder](#day-4--第二个项目命令行工具-dupefinder)
 - [附录 A · 每天的工作循环](#附录-a--每天的工作循环)
 - [附录 B · 术语表](#附录-b--术语表)
 - [附录 C · 口试题与答案](#附录-c--口试题与答案)
@@ -148,6 +149,87 @@ README 里为什么写 `screenshot.png`？→ 图片引用是相对路径，必�
 
 ---
 
+## Day 4 · 第二个项目：命令行工具 dupefinder
+
+**日期**：2026-12-18
+
+**项目是什么**：一个 Python 命令行工具——给它一个文件夹，它会扫描里面所有文件，按**内容**找出重复的文件（默认只报告、不动手）。
+
+**学到的概念**
+
+| 概念 | 一句话 |
+|---|---|
+| 终端 / 命令行 | 用文字下命令的窗口。VS Code 里按 Ctrl + 反引号打开；提示符 `PS C:\...>` 告诉你此刻在哪 |
+| `dir` / `cd` | 看当前目录有什么 / 切换目录 |
+| `argparse` | Python 标准库，用来处理命令行参数 |
+| 位置参数 | `python dupefinder.py 文件夹` 里的「文件夹」 |
+| `Path` | 路径对象；`root.rglob("*")` 递归找出它下面所有东西 |
+| `path.is_file()` | 是不是普通文件（文件夹返回 False） |
+| `path.stat().st_size` | 文件大小（字节） |
+| `if __name__ == "__main__":` | Python 固定结尾：直接运行这个文件时才调用 `main()` |
+| 缩进 | Python 用「行首空格数」判断代码属于谁：`if` 里面缩进 4 格，离开 `if` 要退回 4 格 |
+
+**Day 4 版的代码**
+
+```python
+import argparse
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description="找出一个文件夹里的重复文件")
+    parser.add_argument("folder", help="要扫描的文件夹")
+    args = parser.parse_args()
+
+    root = Path(args.folder)
+
+    if not root.exists():
+        print("文件夹不存在：", root)
+        return
+
+    count = 0
+    total = 0
+
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        count += 1
+        total += path.stat().st_size
+
+    print("扫描了", count, "个文件，共", total, "字节")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**跑起来**
+
+```
+cd C:\Users\long\Documents\projects\duperfinder
+python dupefinder.py .
+```
+
+输出：`扫描了 38 个文件，共 34807 字节`（注意：这 38 个里大部分是 `.git` 文件夹内部的记录，Day 5 会讲怎么排除隐藏目录）。
+
+**踩过的坑**
+
+| 现象 | 原因 | 记住 |
+|---|---|---|
+| `can't open file ... No such file or directory` | 终端所在目录不对（提示符是 `C:\Users\long`，不是项目目录） | 先看提示符。`dir` 确认文件在不在；`cd` 到项目目录，或用 VS Code 自带终端 |
+| 多个拼写错误：`add_aegument` / `paeser` | 函数名/变量名拼错了 | 报错里的行号就是线索 |
+| 整段代码缩进 8 格 | 把 `return` 后面的代码也缩进了 `if` 里面，永远到不了 | 冒号后缩进 4 格，退出区块要往回退 |
+| `"个文件，共" total` | 少了个逗号 → SyntaxError | 参数之间必须有逗号 |
+| `if __name__` 被缩进在函数里 | 它必须顶格写（第 0 列） | 文件结尾的固定写法要顶格 |
+
+**口试（自己想想，答案在附录 C）**
+
+1. `python dupefinder.py .` 里的 `.` 是什么意思？
+2. 为什么报错说 “can't open file” 时，第一反应要看提示符？
+3. `if not root.exists(): … return` 之后，为什么 `count = 0` 要退回到 4 格缩进？
+
+---
+
 ## 附录 A · 每天的工作循环
 
 1. **改**：VS Code 改文件，Ctrl+S 保存
@@ -208,3 +290,12 @@ README 里为什么写 `screenshot.png`？→ 图片引用是相对路径，必�
    前者是 ISO 日期格式，按 UTC 午夜解析（东八区 = 08:00）；后者按本地时区 00:00。负时区会把日期算到前一天。
 3. **为什么 README 里写 `screenshot.png` 而不是中文原名？**
    图片引用是相对路径，文件名必须和仓库里的一字不差；且中文/空格文件名在 URL 里会被编码，容易出问题。
+
+### Day 4
+
+1. **`python dupefinder.py .` 里的 `.` 是什么意思？**
+   当前目录。等价于把当前文件夹的完整路径写上去。
+2. **为什么报错说 "can't open file" 时，第一反应要看提示符？**
+   提示符显示你当前在哪个目录。`python 文件名` 是去**当前目录**找这个文件；提示符是 `C:\Users\long` 而文件在项目目录里，自然找不到。用 `dir` 能验证文件在不在。
+3. **`if not root.exists(): … return` 之后，为什么 `count = 0` 要退回到 4 格缩进？**
+   Python 靠缩进判断代码属于谁。`count = 0` 缩进 8 格，就属于 `if` 块内部——块里已经 `return` 了，这行永远不会执行。退回 4 格（Shift+Tab）才是回到函数主体、`if` 之外。

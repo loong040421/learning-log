@@ -3,6 +3,8 @@
 > 起点：2026-12-13（Day 0）。每天学什么、做了什么、踩了什么坑，都记在这里。
 > 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
 > [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
+> 📄 **Word 版**：`学习日志.docx`（和这份文件同步更新，方便打印和离线看）
+> 当前进度：**Day 0–3 已完成**，下一个：Day 4 · dupefinder
 
 ## 目录
 

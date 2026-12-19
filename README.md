@@ -4,7 +4,7 @@
 > 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
 > [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
 > 📄 **Word 版**：`学习日志.docx`（和这份文件同步更新，方便打印和离线看）
-> 当前进度：**Day 0–4 已完成**，下一个：Day 5 · dupefinder 找重复内容
+> 当前进度：**Day 0–5 已完成**，下一个：Day 6 · dupefinder 安全删除
 
 ## 目录
 
@@ -13,6 +13,7 @@
 - [Day 2 · 让页面算起来](#day-2--让页面算起来)
 - [Day 3 · 发布上线](#day-3--发布上线)
 - [Day 4 · 第二个项目：命令行工具 dupefinder](#day-4--第二个项目命令行工具-dupefinder)
+- [Day 5 · 按文件内容找重复](#day-5--按文件内容找重复)
 - [附录 A · 每天的工作循环](#附录-a--每天的工作循环)
 - [附录 B · 术语表](#附录-b--术语表)
 - [附录 C · 口试题与答案](#附录-c--口试题与答案)
@@ -230,6 +231,96 @@ python dupefinder.py .
 
 ---
 
+## Day 5 · 按文件内容找重复
+
+**日期**：2026-12-19
+
+**目标**：给一个文件夹，找出**内容相同**的文件组，并说清能省多少空间。
+
+**学到的概念**
+
+| 概念 | 一句话 |
+|---|---|
+| 字典 dict | 键 → 值 的映射。这里用「文件大小」当键、「一组路径」当值 |
+| `if size not in by_size:` | 第一次见到这个键，先建一个空列表 |
+| `by_size[size].append(path)` | 把这个文件放进对应的列表里 |
+| `by_size.items()` | 同时取出键和值逐个遍历 |
+| 哈希 / SHA-256 | 把文件内容压成固定 64 位十六进制字符串；内容一样指纹一样，改一个字节就完全不同 |
+| `open(path, "rb")` | 以**二进制**方式打开（读图片、压缩包必须这样） |
+| `with open(...) as f:` | 用完自动关文件 |
+| `f.read(1024 * 1024)` 循环 | 每次读 1 MB，不把大文件整个塞进内存 |
+| `h.update(chunk)` / `h.hexdigest()` | 一块块喂给哈希器，最后取出 64 位指纹 |
+| `path.parts` | 路径的每一段；`".git" in path.parts` 用来跳过 `.git` 内部文件 |
+| 列表推导式 | `[x for x in xs if 条件]` 一行筛出满足条件的项 |
+
+**今天新增的两段代码**
+
+```python
+def file_hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+```
+
+```python
+    # 第一步：按大小分组
+    by_size = {}
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        if ".git" in path.parts:
+            continue
+        size = path.stat().st_size
+        if size not in by_size:
+            by_size[size] = []
+        by_size[size].append(path)
+
+    # 第二步：大小一样的算指纹，按指纹分组
+    by_hash = {}
+    for size, paths in by_size.items():
+        if len(paths) < 2:
+            continue
+        for path in paths:
+            h = file_hash(path)
+            if h not in by_hash:
+                by_hash[h] = []
+            by_hash[h].append(path)
+
+    # 第三步：指纹相同就是重复
+    dup_groups = [paths for paths in by_hash.values() if len(paths) > 1]
+```
+
+**验证（用临时文件夹 `test-dupes`）**
+
+造了 6 个文件：`a.txt`、`b.txt`、`sub\c.txt` 内容相同；`d.txt`、`x.txt`、`y.txt` 都是 16 字节但内容不同。运行结果：
+
+```
+找到 1 组重复文件
+
+第 1 组: 3 个副本，每个 16 字节
+   C:\Users\long\Documents\projects\test-dupes\a.txt
+   C:\Users\long\Documents\projects\test-dupes\b.txt
+   C:\Users\long\Documents\projects\test-dupes\sub\c.txt
+
+可删除 32 字节 (保留每组第一个)
+```
+
+- 内容相同的三个文件被归到一组（c 在子文件夹里也被找到）
+- 大小一样但内容不同的 d / x / y **没被误判** → 证明指纹在起作用
+- 扫描项目自己的文件夹：`没有找到重复文件`（`.git` 被跳过）
+
+**为什么要两步（大小 → 指纹）**
+
+- 哈希要读完整个文件，最慢。先在「大小」上筛一次：大小不同的文件**绝不可能**内容相同，90% 以上的文件不用算指纹
+- 只看文件名也不行：名字不同但内容可能一样；同一个名字在不同文件夹里内容也可能不同
+
+---
+
 ## 附录 A · 每天的工作循环
 
 1. **改**：VS Code 改文件，Ctrl+S 保存
@@ -299,3 +390,12 @@ python dupefinder.py .
    提示符显示你当前在哪个目录。`python 文件名` 是去**当前目录**找这个文件；提示符是 `C:\Users\long` 而文件在项目目录里，自然找不到。用 `dir` 能验证文件在不在。
 3. **`if not root.exists(): … return` 之后，为什么 `count = 0` 要退回到 4 格缩进？**
    Python 靠缩进判断代码属于谁。`count = 0` 缩进 8 格，就属于 `if` 块内部——块里已经 `return` 了，这行永远不会执行。退回 4 格（Shift+Tab）才是回到函数主体、`if` 之外。
+
+### Day 5
+
+1. **为什么先按大小分组，而不是直接对每个文件算 SHA-256？**
+   哈希要把整个文件读完，慢。大小不同的文件**内容肯定不同**；先按大小筛一遍，只有「大小相同」的少数文件才需要算指纹。
+2. **`by_hash` 的键和值分别是什么？**
+   键是 64 位十六进制指纹字符串；值是这个指纹对应的一组文件路径。
+3. **如果把 `if size not in by_size: by_size[size] = []` 删掉会怎样？**
+   第一次遇到的 size 在字典里没有列表，`by_size[size].append(path)` 会抛 `KeyError`（键不存在）。先建空列表再 append 才不会出错。

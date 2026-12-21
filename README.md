@@ -4,7 +4,7 @@
 > 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
 > [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
 > 📄 **Word 版**：`学习日志.docx`（和这份文件同步更新，方便打印和离线看）
-> 当前进度：**Day 0–5 已完成**，下一个：Day 6 · dupefinder 安全删除
+> 当前进度：**Day 0–6 已完成**，下一个：Day 7 · dupefinder 测试与 README
 
 ## 目录
 
@@ -14,6 +14,7 @@
 - [Day 3 · 发布上线](#day-3--发布上线)
 - [Day 4 · 第二个项目：命令行工具 dupefinder](#day-4--第二个项目命令行工具-dupefinder)
 - [Day 5 · 按文件内容找重复](#day-5--按文件内容找重复)
+- [Day 6 · 让它敢删文件](#day-6--让它敢删文件)
 - [附录 A · 每天的工作循环](#附录-a--每天的工作循环)
 - [附录 B · 术语表](#附录-b--术语表)
 - [附录 C · 口试题与答案](#附录-c--口试题与答案)
@@ -321,6 +322,83 @@ def file_hash(path):
 
 ---
 
+## Day 6 · 让它敢删文件
+
+**日期**：2026-12-21
+
+**目标**：给工具加上「真的删除」，但要用三道闸门把它关住。
+
+**三道闸门**
+
+1. **默认只报告**：不加 `--apply` 永远不删（`action="store_true"` 的开关参数）
+2. **二次确认**：加了 `--apply` 还要在终端输入 `yes`
+3. **只删多余副本**：`paths[1:]` —— 每组永远保留第一个
+
+**学到的概念**
+
+| 概念 | 一句话 |
+|---|---|
+| `action="store_true"` | 开关参数：命令里写了 `--apply` → `args.apply` 为 True；不写为 False |
+| `input("提示")` | 在终端等用户打字，回车后把打的内容作为字符串返回 |
+| `.strip().lower()` | 去掉首尾空格并转小写；这样 ` Yes ` 也算确认 |
+| `p.unlink()` | 删除文件（**不进回收站**，删了就是删了） |
+| `paths[1:]` | 切片：从第二个开始到末尾，即「除了第一个以外的所有」 |
+| `path.is_symlink()` | 判断是不是符号链接（指向别的文件的捷径文件） |
+| `try / except OSError as e:` | 出错时接住错误、打印一句、继续跑，不让程序崩 |
+| `return None` | `file_hash` 读不了文件时返回 `None`，调用方用 `if h is None: continue` 跳过 |
+
+**关键的几段代码**
+
+```python
+    parser.add_argument("--apply", action="store_true", help="真的删除重复文件（默认只报告）")
+```
+
+```python
+    if not args.apply:
+        print("\n这只是报告。要真的删除，请在命令后加 --apply")
+        return
+
+    answer = input("要删除上面这些重复文件吗？输入 yes 确认：")
+    if answer.strip().lower() != "yes":
+        print("已取消，没有删除任何文件")
+        return
+
+    deleted = 0
+    for paths in dup_groups:
+        for p in paths[1:]:
+            try:
+                p.unlink()
+                deleted += 1
+            except OSError as e:
+                print("删不掉：", p, e)
+    print(f"已删除 {deleted} 个文件")
+```
+
+**验证（实际跑的结果）**
+
+- 不带 `--apply`：打印 1 组重复 + 「这只是报告。要真的删除，请在命令后加 --apply」
+- `--apply` 输入 `no`：打印「已取消，没有删除任何文件」
+- `--apply` 输入 `yes`：打印「已删除 2 个文件」；剩下 `a.txt`、`d.txt`、`x.txt`、`y.txt` —— a 组留下一个，大小相同但内容不同的 x/y 没被误删
+
+**这天的坑（都是真的，记下来）**
+
+| 现象 | 原因 | 记住 |
+|---|---|---|
+| 程序运行完全没输出、退出码 0 | 文件末尾少了 `if __name__ == "__main__": main()`，代码只定义了函数，没人调用 | 脚本必须有"入口" |
+| 补了入口还是没反应 | 这两行被缩进到 `main()` 里面（4/8 格）→ 仍然永远不执行 | 入口要 `if` 顶格、`main()` 缩进 4 格 |
+| 打印「没有找到重复文件」 | `if not path.is_symlink(): continue` —— `not` 写反，所有正常文件都被跳过 | 条件里的 not 要照逻辑念一遍：「不是链接就跳过」≠ 原意 |
+| 依然找不到重复 | `if h not in by_hash:` 被缩进到 `if h is None: continue` 下面，永远到不了 | 写完一段就从下往上扫一眼缩进 |
+| 提示「不存在或不是文件夹：…test-dupes--apply」 | 路径和 `--apply` 之间**忘了空格**，被当成一个文件夹名 | 空格是参数的分界 |
+| `error: unrecognized arguments: --apply ` | `--apply` 后面带了一个看不见的尾随空格（屏幕上显示不出来） | 参数不要带多余空格；命令看不清就重打一遍 |
+
+**口试（答案在附录 C）**
+
+1. 为什么默认不开 `--apply`，而让它「只报告」？
+2. `paths[1:]` 是什么意思？为什么不用 `paths`？
+3. 为什么确认要写 `answer.strip().lower() != "yes"`，而不是直接 `answer != "yes"`？
+
+---
+
 ## 附录 A · 每天的工作循环
 
 1. **改**：VS Code 改文件，Ctrl+S 保存
@@ -399,3 +477,12 @@ def file_hash(path):
    键是 64 位十六进制指纹字符串；值是这个指纹对应的一组文件路径。
 3. **如果把 `if size not in by_size: by_size[size] = []` 删掉会怎样？**
    第一次遇到的 size 在字典里没有列表，`by_size[size].append(path)` 会抛 `KeyError`（键不存在）。先建空列表再 append 才不会出错。
+
+### Day 6
+
+1. **为什么默认不开 `--apply`，而让它「只报告」？**
+   删除不可逆（`unlink()` 不进回收站）。安全原则是：默认行为必须是最安全的那个，危险操作要用户显式加参数选择（opt-in）。想误删也得同时加 `--apply` 并输入 `yes`，两道闸门。
+2. **`paths[1:]` 是什么意思？为什么不用 `paths`？**
+   切片从下标 1 到末尾 = 除第一个以外的所有路径。这样每组永远保留一个文件，不会把同一个内容的全部副本删光。
+3. **为什么确认要写 `answer.strip().lower() != "yes"`？**
+   用户可能输入 `Yes`、` YES `、带空格或大小写不同；先用 `strip()` 去空格、`lower()` 转小写再比较，减少因为格式不同被误判为取消。只有明确等同 `yes` 才删，其余一律取消。

@@ -4,7 +4,7 @@
 > 配套项目：[workday-radar](https://github.com/loong040421/workday-radar) ·
 > [tiny-chess-01-bot](https://github.com/loong040421/tiny-chess-01-bot)
 > 📄 **Word 版**：`学习日志.docx`（和这份文件同步更新，方便打印和离线看）
-> 当前进度：**Day 0–6 已完成**，下一个：Day 7 · dupefinder 测试与 README
+> 当前进度：**Day 0–7 已完成**，P1（workday-radar）与 P2（dupefinder）均完成；下一个：Day 8 · P3 gitstat
 
 ## 目录
 
@@ -15,6 +15,7 @@
 - [Day 4 · 第二个项目：命令行工具 dupefinder](#day-4--第二个项目命令行工具-dupefinder)
 - [Day 5 · 按文件内容找重复](#day-5--按文件内容找重复)
 - [Day 6 · 让它敢删文件](#day-6--让它敢删文件)
+- [Day 7 · 自动测试、README 与截图](#day-7--自动测试readme-与截图)
 - [附录 A · 每天的工作循环](#附录-a--每天的工作循环)
 - [附录 B · 术语表](#附录-b--术语表)
 - [附录 C · 口试题与答案](#附录-c--口试题与答案)
@@ -399,6 +400,84 @@ def file_hash(path):
 
 ---
 
+## Day 7 · 自动测试、README 与截图
+
+**日期**：2026-12-22
+
+**目标**：给 P2 收尾——用自动测试锁住行为，写好 README，留下运行截图。
+
+**学到的概念**
+
+| 概念 | 一句话 |
+|---|---|
+| 自动测试 | 写一个程序来检查程序；改完代码跑一遍，全绿才放心 |
+| pytest 的约定 | 文件名和函数名都以 `test_` 开头，就会自动被发现并执行 |
+| `assert` | 断言：条件不成立，这条测试就失败 |
+| `tmp_path` | pytest 给每条测试的一次性空文件夹，互相隔离、自动清理 |
+| `subprocess.run` | 像用户在终端那样把脚本真正跑一遍（拿到它的输出） |
+| `capture_output=True` | 抓住程序打印的内容（不然看不到） |
+| 编码 | Windows 子进程默认用 GBK 输出，要设 `PYTHONIOENCODING=utf-8` 才读得出中文 |
+| README | 仓库的门面：用法、输出示例、安全设计、截图、怎么测 |
+
+**测试文件 `tests/test_dupefinder.py` 的要点**
+
+```python
+def run_dupefinder(folder, *args, answer=""):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(folder), *args],
+        input=answer, capture_output=True, text=True, encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    return result.stdout
+
+def test_reports_duplicates(tmp_path):
+    (tmp_path / "a.txt").write_text("hello", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("hello", encoding="utf-8")
+    (tmp_path / "c.txt").write_text("world", encoding="utf-8")
+    out = run_dupefinder(tmp_path)
+    assert "找到1组重复文件" in out
+    assert "a.txt" in out and "b.txt" in out and "c.txt" not in out
+    assert (tmp_path / "a.txt").exists()   # 默认不删
+```
+
+**五个用例**
+
+| 用例 | 检查什么 |
+|---|---|
+| test_reports_duplicates | 有重复 → 报对组，且**默认不删** |
+| test_no_duplicates | 内容都不同 → 提示没有找到 |
+| test_empty_folder | 空文件夹 → 不报错 |
+| test_apply_needs_yes | --apply 输入 no → 已取消、文件还在 |
+| test_apply_deletes_copies | --apply 输入 yes → 删到只剩 1 个 |
+
+**运行结果**
+
+```
+python -m pytest
+collected 5 items
+tests\test_dupefinder.py .....                                   [100%]
+5 passed in 0.33s
+```
+
+**README**：从 13 字节的 `# duperfinder` 换成完整说明（是什么、怎么找、用法、输出示例、安全设计、运行截图、测试截图、文件清单）。截图两张：`screenshot.png`（程序输出）、`tests.png`（pytest 全绿）。
+
+**这天的坑**
+
+| 现象 | 原因 | 记住 |
+|---|---|---|
+| README 只粘进去一半（492 字节，到 `python dupefinder.py ...` 就没了） | 粘贴被截断 | 粘完 Ctrl+S，翻到文件末尾看完整不完整；缺了就 Ctrl+A 重贴 |
+| 右键菜单找不到 New Folder | VS Code 资源管理器要**悬停**在文件夹名上，右侧才会出现小图标 | 更稳的办法：终端里 `mkdir tests` |
+| 截图叫 `屏幕截图 2026-12-22 220757.png` | Windows 截图的默认中文名 | 改名为 `screenshot.png`，和 README 里的引用一字不差 |
+| `.pytest_cache/` 出现 | pytest 自动生成的缓存 | 写进 `.gitignore` |
+
+**口试（答案在附录 C）**
+
+1. 为什么测试要用 `subprocess.run` 去「真的跑」脚本，而不是直接 `import` 再调函数？
+2. `tmp_path` 是干什么的？如果所有测试都用同一个文件夹会出什么问题？
+3. 为什么 `run_dupefinder` 里要设置 `PYTHONIOENCODING=utf-8`？
+
+---
+
 ## 附录 A · 每天的工作循环
 
 1. **改**：VS Code 改文件，Ctrl+S 保存
@@ -486,3 +565,12 @@ def file_hash(path):
    切片从下标 1 到末尾 = 除第一个以外的所有路径。这样每组永远保留一个文件，不会把同一个内容的全部副本删光。
 3. **为什么确认要写 `answer.strip().lower() != "yes"`？**
    用户可能输入 `Yes`、` YES `、带空格或大小写不同；先用 `strip()` 去空格、`lower()` 转小写再比较，减少因为格式不同被误判为取消。只有明确等同 `yes` 才删，其余一律取消。
+
+### Day 7
+
+1. **为什么测试要用 `subprocess.run` 去「真的跑」脚本，而不是直接 `import` 再调函数？**
+   这是黑盒测试——从“用户在终端里敲命令”的角度验证：参数解析、打印输出、是否真的删了文件都检查到。它不依赖内部函数名，内部怎么改，只要行为不变，测试就仍然成立。
+2. **`tmp_path` 是干什么的？共用同一个文件夹会怎样？**
+   pytest 给每条测试一个全新的临时文件夹，互不干扰、跑完自动清理。共用的话，一条测试留下的文件会影响另一条（比如 `--apply` 已经删过文件，另一条再测就找不到）。
+3. **为什么设 `PYTHONIOENCODING=utf-8`？**
+   Windows 下 Python 输出到管道时默认用 GBK 编码，而测试按 UTF-8 去读，中文会乱码、断言对不上。设成 UTF-8 让父进程和子进程编码一致。
